@@ -50,12 +50,12 @@ Así se ve el escritorio al iniciar (fondo `wallpaper.png`, menú Whisker arriba
 3. Espera ~9 minutos. La ejecución muestra en el resumen:
    - **URL del escritorio** (temporal, cambia en cada ejecución)
    - **Usuario**: `ubuntu`
-   - **Contraseña**: aleatoria, de un solo uso (solo se muestra en el resumen del run)
+   - **Contraseña**: aleatoria, de un solo uso (se muestra en el resumen del run)
 4. Abre la URL en Chrome, inicia sesión y usa el escritorio.
 5. Para apagarla antes de tiempo: **Actions → ejecución → Cancel workflow**.
 
 > La URL y la sesión terminan cuando la ejecución termina o se cancela.
-> La contraseña se enmascara en los logs y solo se muestra en el resumen del run.
+> La contraseña es aleatoria y de un solo uso: cambia en cada ejecución y deja de servir al terminar.
 
 ## 🧪 Qué prueba en cada ejecución
 
