@@ -71,8 +71,10 @@ jobs:
       - name: "01 - Informacion del hardware y del sistema"
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq pciutils usbutils >/dev/null
+          sudo apt-get update -qq || true
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq pciutils usbutils >/dev/null 2>&1 || true
+          # Este bloque nunca aborta por un comando ausente: cada linea se protege.
+          set +e
           {
             echo "===== uname -a ====="; uname -a
             echo; echo "===== /etc/os-release ====="; cat /etc/os-release
@@ -80,9 +82,9 @@ jobs:
             echo; echo "===== free -h ====="; free -h
             echo; echo "===== lsblk ====="; lsblk
             echo; echo "===== df -h ====="; df -h
-            echo; echo "===== lspci ====="; lspci
-            echo; echo "===== lsusb ====="; lsusb
-            echo; echo "===== /dev/dri (GPU) ====="; ls -l /dev/dri 2>&1 || true
+            echo; echo "===== lspci ====="; lspci 2>&1 || echo "lspci no disponible"
+            echo; echo "===== lsusb ====="; lsusb 2>&1 || echo "lsusb no disponible (el runner no expone bus USB)"
+            echo; echo "===== /dev/dri (GPU) ====="; (ls -l /dev/dri 2>&1 || echo "/dev/dri no existe: sin GPU fisica")
             echo; echo "===== nvidia-smi ====="; (nvidia-smi 2>&1 || echo "Sin GPU NVIDIA")
           } | tee /tmp/maquinaV8/art/hardware.txt
 
@@ -581,7 +583,7 @@ jobs:
       # -------------------------------------------------------------------------
       - name: "12 - Subir artefacto de diagnostico"
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: maquinaV8-diagnostico
           path: /tmp/maquinaV8/art
