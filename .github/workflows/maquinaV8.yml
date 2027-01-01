@@ -147,27 +147,31 @@ jobs:
           command -v freebuff || true
           freebuff -v > /tmp/maquinaV8/art/freebuff_version.txt 2>&1 || true
           cat /tmp/maquinaV8/art/freebuff_version.txt || true
-          # --- AppImage de escritorio ---
-          mkdir -p /tmp/maquinaV8/freebuff
-          cd /tmp/maquinaV8/freebuff
-          curl -fL -o Freebuff.AppImage "https://freebuff.com/api/desktop/download/linux-appimage" \
-            || curl -fL -o Freebuff.AppImage "https://freebuff.ai/api/desktop/download/linux-appimage"
-          chmod +x Freebuff.AppImage
-          ls -lh Freebuff.AppImage
-          # Se extrae (no usa FUSE, que no existe en el runner)
-          ./Freebuff.AppImage --appimage-extract > /tmp/maquinaV8/logs/freebuff_extract.log 2>&1
-          sudo rm -rf /opt/freebuff
-          sudo mv squashfs-root /opt/freebuff
-          sudo chmod -R a+rX /opt/freebuff
-          EXE="$(find /opt/freebuff -maxdepth 1 -type f -perm -u+x ! -name AppRun | head -1)"
-          echo "Ejecutable Freebuff: $EXE"
+          # --- Freebuff Desktop: paquete .deb oficial de Linux x86_64 ---
+          cd /tmp/maquinaV8
+          curl -fL -o freebuff.deb "https://freebuff.com/api/desktop/download/linux" \
+            || curl -fL -o freebuff.deb "https://freebuff.ai/api/desktop/download/linux"
+          ls -lh freebuff.deb
+          file freebuff.deb || true
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq /tmp/maquinaV8/freebuff.deb >/dev/null
+          FB_PKG="$(dpkg-query -W -f='${Package}\n' | grep -i freebuff | head -1)"
+          echo "Paquete Freebuff Desktop: ${FB_PKG:-no detectado}"
+          dpkg -L "$FB_PKG" 2>/dev/null | tee /tmp/maquinaV8/art/freebuff_archivos.txt | grep -E '/bin/|\.desktop$|\.png$' || true
+          # Binario real de Electron y su icono
+          BIN_REAL="$(dpkg -L "$FB_PKG" 2>/dev/null | grep -E '/bin/' | head -1)"
+          echo "Binario Freebuff: ${BIN_REAL:-no detectado}"
+          dpkg -L "$FB_PKG" 2>/dev/null | grep -E '\.png$' | head -1 > /tmp/maquinaV8/fb_icon.txt || true
+          # Lanzador con --no-sandbox (el runner no permite el sandbox de Chromium)
           sudo tee /usr/local/bin/freebuff-desktop > /dev/null <<EOF
           #!/bin/sh
-          exec "$EXE" --no-sandbox --disable-gpu --disable-dev-shm-usage "\$@"
+          if [ -x "$BIN_REAL" ]; then exec "$BIN_REAL" --no-sandbox --disable-gpu --disable-dev-shm-usage "\$@"; fi
+          for c in freebuff-desktop freebuff Freebuff; do
+          if command -v "\$c" >/dev/null 2>&1; then exec "\$c" --no-sandbox --disable-gpu --disable-dev-shm-usage "\$@"; fi
+          done
+          exit 127
           EOF
           sudo chmod +x /usr/local/bin/freebuff-desktop
-          ICON="$(find /opt/freebuff -maxdepth 3 -iname '*.png' | head -1)"
-          echo "Icono Freebuff: $ICON"
+          head -3 /usr/local/bin/freebuff-desktop
 
       # -------------------------------------------------------------------------
       # 05 - GNOME Software + Flatpak + Flathub (tienda grafica de apps)
@@ -228,7 +232,7 @@ jobs:
           Keywords=code;ai;agent;
           EOF
           # --- Freebuff Desktop ---
-          ICON_PATH="$(find /opt/freebuff -maxdepth 3 -iname '*.png' | head -1 || true)"
+          ICON_PATH="$(cat /tmp/maquinaV8/fb_icon.txt 2>/dev/null || true)"
           if [ -n "$ICON_PATH" ]; then ICON_LINE="Icon=$ICON_PATH"; else ICON_LINE="Icon=applications-development"; fi
           cat > ~/.local/share/applications/freebuff.desktop <<EOF
           [Desktop Entry]
@@ -385,6 +389,8 @@ jobs:
           SELKIES_BASIC_AUTH_PASSWORD="$PW" \
           SELKIES_ENABLE_BASIC_AUTH=true \
           SELKIES_ENCODER=h264enc \
+          SELKIES_FRAMERATE=30 \
+          SELKIES_VIDEO_BITRATE=4000 \
           nohup selkies --port="${SELKIES_PORT}" --enable-https=false > "$LOG/selkies.log" 2>&1 &
           echo $! > /tmp/maquinaV8/selkies.pid
 
@@ -526,8 +532,9 @@ jobs:
           sleep 1
 
           # --- T8: Selkies local ---
+          # 401 = el servidor responde y pide login (comportamiento correcto con auth basica)
           code="$(curl -s -o "$ART/selkies_index.html" -w '%{http_code}' --max-time 5 "http://127.0.0.1:${SELKIES_PORT}/" || true)"
-          if [ "$code" = "200" ]; then mark PASS "Selkies sirve la interfaz web (HTTP $code en :${SELKIES_PORT})"; else mark FAIL "Selkies HTTP $code"; fi
+          if [ "$code" = "200" ] || [ "$code" = "401" ]; then mark PASS "Selkies responde en :${SELKIES_PORT} (HTTP $code = pide login)"; else mark FAIL "Selkies HTTP $code"; fi
           pgrep -a selkies > "$ART/selkies_proc.txt" 2>&1 || true
 
           # --- T9: Tunel HTTPS publico ---
@@ -535,10 +542,13 @@ jobs:
           tcode=000
           for i in $(seq 1 15); do
             tcode="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$URL/" || true)"
-            [ "$tcode" = "200" ] && break
+            if [ "$tcode" = "200" ] || [ "$tcode" = "401" ]; then break; fi
             sleep 3
           done
-          if [ "$tcode" = "200" ]; then mark PASS "Tunel HTTPS publico responde (HTTP $tcode)"; else mark FAIL "Tunel HTTPS publico HTTP $tcode"; fi
+          if [ "$tcode" = "200" ] || [ "$tcode" = "401" ]; then mark PASS "Tunel HTTPS publico responde y pide login (HTTP $tcode)"; else mark FAIL "Tunel HTTPS publico HTTP $tcode"; fi
+
+          # --- Copiar logs de apps al artefacto para diagnostico ---
+          cp "$LOG"/*.log "$ART/" 2>/dev/null || true
 
           # --- Resumen ---
           {
@@ -561,7 +571,7 @@ jobs:
           source /tmp/maquinaV8/session.env
           ART=/tmp/maquinaV8/art
           {
-            echo "===== glxinfo -B (OpenGL) ====="; glxinfo -B 2>&1 | grep -vE '^$' | head -20
+            echo "===== glxinfo -B (OpenGL) ====="; glxinfo -B 2>&1 | tee "$ART/glxinfo.txt" | grep -vE '^$' | head -20
             echo; echo "===== vulkaninfo --summary ====="; (timeout 25 vulkaninfo --summary 2>&1 | grep -iE 'deviceName|driverName|apiVersion|driverInfo' | head -8) || true
             echo; echo "===== vainfo (VA-API) ====="; (timeout 10 vainfo 2>&1 | head -4) || true
             echo; echo "===== glxgears (FPS reales, 100% CPU/llvmpipe) ====="; (timeout 8 glxgears -info 2>&1 | grep -E 'frames in|renderer' ) || true
@@ -569,7 +579,7 @@ jobs:
             echo; echo "===== nproc / memoria ====="; nproc; free -h
           } | tee "$ART/rendimiento.txt"
           FPS="$(grep -oE '[0-9.]+ FPS' "$ART/rendimiento.txt" | tail -1 || true)"
-          RENDER="$(grep -i 'OpenGL renderer' "$ART/rendimiento.txt" | head -1 || true)"
+          RENDER="$(grep -m1 -i 'OpenGL renderer' "$ART/glxinfo.txt" 2>/dev/null || true)"
           {
             echo "## Hardware grafico y rendimiento"
             echo ""
