@@ -9,7 +9,7 @@ name: maquinaV8
 #     feh (fondo de escritorio) y el menu Whisker (xfce4-whiskermenu-plugin).
 #   - Instala OpenCode (script oficial), Freebuff (CLI npm + .deb oficial),
 #     GNOME Software con Flatpak/Flathub y Google Chrome (.deb oficial).
-#   - Descarga la imagen de fondo del repositorio (assets/wallpaper.png) y la
+#   - Descarga la imagen de fondo del repositorio (wallpaper.png) y la
 #     pone como fondo del escritorio; si no existe, usa la del repo original.
 #   - Genera el menu de Openbox desde los archivos .desktop instalados.
 #   - Instala Selkies 2.x desde su instalador oficial y lo sirve detras de un
@@ -387,8 +387,8 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/maquinaV8/assets
           WALL=/tmp/maquinaV8/assets/wallpaper.png
-          REPO_RAW="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}/assets/wallpaper.png"
-          ORIG_RAW="https://raw.githubusercontent.com/JephMD/maquinaV8/main/assets/wallpaper.png"
+          REPO_RAW="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}/wallpaper.png"
+          ORIG_RAW="https://raw.githubusercontent.com/JephMD/maquinaV8/main/wallpaper.png"
           ORIGEN="desconocido"
           if curl -fsSL --max-time 30 "$REPO_RAW" -o "$WALL" && [ -s "$WALL" ]; then
             ORIGEN="repo actual (${GITHUB_REPOSITORY})"
@@ -396,7 +396,7 @@ jobs:
             ORIGEN="repo original JephMD/maquinaV8"
           else
             convert -size 1280x720 gradient:'#101014-#2b2b33' "$WALL"
-            ORIGEN="reserva generada (no se encontro assets/wallpaper.png)"
+            ORIGEN="reserva generada (no se encontro wallpaper.png)"
           fi
           echo "Fondo de escritorio: $ORIGEN" | tee /tmp/maquinaV8/art/wallpaper_origen.txt
           file "$WALL" | tee -a /tmp/maquinaV8/art/wallpaper_origen.txt
