@@ -161,8 +161,20 @@ jobs:
           FB_PKG="$(dpkg-query -W -f='${Package}\n' | grep -i freebuff | head -1)"
           echo "Paquete Freebuff Desktop: ${FB_PKG:-no detectado}"
           dpkg -L "$FB_PKG" 2>/dev/null | tee /tmp/maquinaV8/art/freebuff_archivos.txt | grep -E '/bin/|\.desktop$|\.png$' || true
-          # Binario real de Electron y su icono
-          BIN_REAL="$(dpkg -L "$FB_PKG" 2>/dev/null | grep -E '/bin/' | head -1)"
+          # Binario real de Electron: el que usa el .desktop oficial (Exec=...) o el de /opt/Freebuff
+          BIN_REAL=""
+          FB_DESKTOP="$(dpkg -L "$FB_PKG" 2>/dev/null | grep -E '^/usr/share/applications/.*\.desktop$' | head -1)"
+          if [ -n "${FB_DESKTOP:-}" ] && [ -r "$FB_DESKTOP" ]; then
+            for cand in $(awk -F'=' '/^Exec=/{print $2; exit}' "$FB_DESKTOP" | tr -d '"'); do
+              case "$cand" in -*) continue ;; esac
+              if [ -x "$cand" ]; then BIN_REAL="$cand"; break; fi
+            done
+          fi
+          if [ -z "$BIN_REAL" ]; then
+            for cand in /opt/Freebuff/freebuff /opt/Freebuff/Freebuff /opt/Freebuff/freebuff-desktop; do
+              if [ -x "$cand" ]; then BIN_REAL="$cand"; break; fi
+            done
+          fi
           echo "Binario Freebuff: ${BIN_REAL:-no detectado}"
           dpkg -L "$FB_PKG" 2>/dev/null | grep -E '\.png$' | head -1 > /tmp/maquinaV8/fb_icon.txt || true
           # Lanzador: si el binario es Electron (contiene "Electron") se anaden
@@ -500,8 +512,6 @@ jobs:
           PW="$(head -c 64 /dev/urandom | tr -dc 'A-Za-z0-9' | head -c 16)"
           printf '%s' "$PW" > /tmp/maquinaV8/session_pw.txt
           chmod 600 /tmp/maquinaV8/session_pw.txt
-          # Oculta la contrasena en los logs (solo se muestra en el resumen del run)
-          echo "::add-mask::$PW"
 
           # --- Selkies: sirve el display :99 por WebSocket, sin TLS propio
           #     (el TLS lo pone el tuno HTTPS de Cloudflare) ---
