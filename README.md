@@ -1,112 +1,66 @@
-# 🖥️ maquinaV8 — Escritorio Linux en la nube con Openbox, Whisker Menu, Selkies, OpenCode y Freebuff
+# maquinaV8
 
-**Ubuntu · Openbox · XFCE Whisker Menu · Selkies · OpenCode · Freebuff · Chrome · Flatpak**
+Escritorio Linux en la nube sobre GitHub Actions, accesible desde el navegador y sin instalar nada en tu PC.
 
-![Linux](https://img.shields.io/badge/Linux-Ubuntu%2026.04-E95420?logo=ubuntu&logoColor=white)
-![Openbox](https://img.shields.io/badge/Escritorio-Openbox-2E8B57)
-![Whisker Menu](https://img.shields.io/badge/Menú-XFCE%20Whisker%20Menu-4A86C8)
-![Selkies](https://img.shields.io/badge/Stream-Selkies%202.x-4B6BFB)
-![OpenCode](https://img.shields.io/badge/Agente-OpenCode-111827)
-![Freebuff](https://img.shields.io/badge/Agente-Freebuff-6D28D9)
-![Chrome](https://img.shields.io/badge/Navegador-Google%20Chrome-4285F4?logo=googlechrome&logoColor=white)
-![Flatpak](https://img.shields.io/badge/Apps-Flatpak%20%2B%20Flathub-4A90D9)
+![Ubuntu](https://img.shields.io/badge/Ubuntu-26.04-E95420?logo=ubuntu&logoColor=white)
+![Selkies](https://img.shields.io/badge/Selkies-2.x-4B6BFB)
 ![GitHub Actions](https://img.shields.io/badge/GitHub-Actions-2088FF?logo=githubactions&logoColor=white)
-![Sin GPU](https://img.shields.io/badge/GPU-ninguna%20(CPU)-8B5CF6)
 
-`maquinaV8` es un escritorio Linux en la nube que se crea solo con ejecutar el workflow
-[`.github/workflows/maquinaV8.yml`](.github/workflows/maquinaV8.yml) en GitHub Actions.
-Usa el runner **Ubuntu** de GitHub, sin GPU y sin instalar nada en tu PC.
-Se controla desde el navegador con ratón, teclado y portapapeles.
+![Vista previa del escritorio](previe.jpg)
 
-**Etiquetas del proyecto:** `linux` `ubuntu` `openbox` `whisker-menu` `xfce4-panel` `selkies`
-`remote-desktop` `cloud-desktop` `github-actions` `opencode` `freebuff` `google-chrome`
-`flatpak` `flathub` `tint2` `thunar` `xterm` `x11` `no-gpu` `tunnel-cloudflare`
+## Incluye
 
-## 🖼️ Vista previa
-
-Así se ve el escritorio al iniciar (fondo `wallpaper.png`, menú Whisker arriba y panel tint2 abajo):
-
-![Vista previa del escritorio maquinaV8](previe.jpg)
-
-## ⚙️ Qué instala y configura
-
-- **Sistema**: Ubuntu 26.04.1 LTS (runner `ubuntu-latest`, se borra al terminar).
-- **Escritorio**: Xorg virtual (Xvfb 1280x720), Openbox, panel tint2 y tema/iconos Adwaita.
-- **Fondo**: `wallpaper.png` del repositorio, aplicado con `feh`. Si otro usuario copia el
-  workflow a su repo, se descarga la imagen del repo original.
-- **Menú Whisker**: `xfce4-panel` + `xfce4-whiskermenu-plugin` en la barra superior
-  ("Aplicaciones" o tecla Super). El menú de Openbox (clic derecho) también está disponible.
-- **Archivos y terminal**: Thunar y xterm (entrada "Terminal" en el menú).
-- **OpenCode**: instalador oficial (CLI y lanzador en terminal).
-- **Freebuff**: CLI oficial de npm y Freebuff Desktop (`.deb` oficial).
-- **Apps**: GNOME Software con Flatpak + Flathub y Google Chrome.
-- **Stream**: Selkies 2.x (vídeo H.264 por CPU en modo CRF) detrás de un túnel HTTPS
-  temporal de Cloudflare (`trycloudflare.com`).
-
-## 🚀 Cómo se usa
-
-1. Haz **fork** o copia el workflow en tu repositorio (o usa `JephMD/maquinaV8`).
-2. Ve a **Actions → maquinaV8 → Run workflow**. Puedes ajustar `duracion_minutos` (1–350).
-3. Espera ~9 minutos. La ejecución muestra en el resumen:
-   - **URL del escritorio** (temporal, cambia en cada ejecución)
-   - **Usuario**: `ubuntu`
-   - **Contraseña**: aleatoria, de un solo uso (se muestra en el resumen del run)
-4. Abre la URL en Chrome, inicia sesión y usa el escritorio.
-5. Para apagarla antes de tiempo: **Actions → ejecución → Cancel workflow**.
-
-> La URL y la sesión terminan cuando la ejecución termina o se cancela.
-> La contraseña es aleatoria y de un solo uso: cambia en cada ejecución y deja de servir al terminar.
-
-## 🧪 Qué prueba en cada ejecución
-
-El workflow ejecuta pruebas reales y escribe un resumen PASS/FAIL:
-
-- Ubuntu arranca y Openbox está activo.
-- Google Chrome, OpenCode (CLI y terminal), Freebuff Desktop y GNOME Software abren ventana.
-- Flatpak/Flathub descubre aplicaciones.
-- El menú de Openbox contiene Chrome, OpenCode, Freebuff, Software, Thunar y Terminal.
-- El fondo de escritorio `maquinaV8` está aplicado y el menú Whisker está activo.
-- Selkies responde en local y a través del túnel HTTPS.
-- Rendimiento: OpenGL por software (llvmpipe), FPS de `glxgears` y CPU.
-
-Las capturas, `resultados.txt`, `hardware.txt` y `rendimiento.txt` se guardan como
-artefacto `maquinaV8-diagnostico` de cada ejecución.
-
-## 🖥️ Hardware real del runner (medido)
-
-| Dato | Valor |
+| Componente | Detalle |
 | --- | --- |
-| Sistema | Ubuntu 26.04.1 LTS (Resolute Raccoon) |
-| CPU | AMD EPYC 7763 64-Core (vCPUs del runner de GitHub) |
-| Memoria | ~15 GiB de RAM |
-| GPU | Ninguna (`/dev/dri` no existe, VA-API no disponible) |
-| Vídeo | OpenGL por software (llvmpipe); el stream codifica H.264 con x264 en CPU |
+| Escritorio | Openbox, tint2 y Whisker Menu sobre Xvfb (1280x720) |
+| Herramientas | Thunar, xterm y Google Chrome |
+| Agentes | OpenCode y Freebuff (CLI y escritorio) |
+| Aplicaciones | GNOME Software con Flatpak y Flathub |
+| Acceso remoto | Selkies 2.x (H.264) a través de un túnel HTTPS de Cloudflare |
+| Almacenamiento | Segundo disco virtual `Disco2` (hasta 20 GB por defecto) |
 
-## 🎮 Gaming: evaluación honesta
+## Uso
 
-- **No hay GPU.** El render es por software (llvmpipe) y la codificación del stream también
-  usa CPU. `glxgears` da del orden de **~3.000 FPS** por software, pero eso no equivale a
-  rendimiento de juego real.
-- **Juegos 2D ligeros, emuladores antiguos o juegos web simples**: jugables a ratos, con
-  latencia del túnel y del stream (~decenas de ms). Probados solo de forma indirecta.
-- **Juegos 3D modernos (por ejemplo Minecraft en calidad normal)**: no es una experiencia
-  usable. El render por software es demasiado lento y compite con el codificador del stream.
-- **FPS del juego ≠ FPS del stream**: el stream va a 30 FPS en CRF; el juego puede correr
-  más rápido por dentro y aun así verse entrecortado si la CPU se satura.
-- Para gaming real se necesita una máquina con GPU (no este runner gratuito).
+1. Haz un fork del repositorio.
+2. Opcional, pero recomendado: crea el secret `ACCESS_PASSWORD` en **Settings → Secrets and variables → Actions**.
+3. Ejecuta **Actions → maquinaV8 → Run workflow**.
+4. Espera unos 9 minutos y abre el paso **09b - DATOS DE ACCESO**.
+5. Entra a la URL con el usuario `ubuntu` y tu contraseña.
 
-## 📁 Archivos del repositorio
+Para apagar la máquina, selecciona **Cancel workflow** en la ejecución.
 
-| Archivo | Uso |
+### Parámetros
+
+| Parámetro | Descripción | Por defecto |
+| --- | --- | --- |
+| `duracion_minutos` | Duración de la sesión (1–350) | `300` |
+| `disco2_gb` | Tamaño máximo del segundo disco en GB | `20` |
+
+## Seguridad
+
+Sin el secret `ACCESS_PASSWORD`, se genera una contraseña aleatoria que aparece en los logs. En un repositorio público, otras personas pueden verla y entrar a la sesión.
+
+## Pruebas
+
+Cada ejecución verifica el escritorio, las aplicaciones, Flathub, Selkies y el túnel. Las capturas y los resultados se guardan en el artefacto `maquinaV8-diagnostico`.
+
+## Componentes
+
+| Componente | Especificación |
 | --- | --- |
-| `.github/workflows/maquinaV8.yml` | Toda la implementación (único archivo de código) |
-| `wallpaper.png` | Fondo del escritorio |
-| `previe.jpg` | Vista previa del escritorio para este README |
-| `README.md` | Esta documentación |
+| CPU | 4 vCPU |
+| RAM | 16 GB |
+| Disco 1 (sistema) | SSD del runner, 14 GB garantizados |
+| Disco 2 (`Disco2`) | Virtual, hasta 20 GB según el espacio libre |
+| GPU | No tiene |
+| Duración | Hasta 5 h 50 min por sesión (límite de GitHub: 6 h por job) |
+| Sistema | Ubuntu |
 
-## ⚠️ Límites conocidos
+Valores de CPU, RAM y disco del runner estándar de GitHub para repositorios públicos.
 
-- GitHub Actions es para CI/builds: usar un runner como escritorio remoto puede ir contra
-  la política de uso de GitHub si se usa de forma abusiva o permanente.
-- La sesión es efímera: todo lo que guardes se pierde al terminar.
-- Sin GPU: la fluidez del stream depende de la CPU compartida del runner.
+## Limitaciones
+
+- La sesión es temporal: todos los archivos, incluido `Disco2`, se borran al terminar.
+- `Disco2` comparte el almacenamiento físico del runner.
+- El gráfico y el vídeo se procesan por CPU. No es apto para juegos 3D modernos.
+- Usar GitHub Actions como escritorio remoto puede incumplir sus condiciones de uso.
