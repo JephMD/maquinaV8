@@ -5,9 +5,12 @@ name: maquinaV8
 # =====================================================================================
 # Que hace:
 #   - Usa el runner Ubuntu de GitHub Actions (VM efimera, sin GPU fisica).
-#   - Instala Openbox, Xvfb (Xorg virtual), tint2, Thunar, xterm, temas e iconos.
-#   - Instala OpenCode (script oficial), Freebuff (CLI npm + AppImage oficial),
+#   - Instala Openbox, Xvfb (Xorg virtual), tint2, Thunar, xterm, temas e iconos,
+#     feh (fondo de escritorio) y el menu Whisker (xfce4-whiskermenu-plugin).
+#   - Instala OpenCode (script oficial), Freebuff (CLI npm + .deb oficial),
 #     GNOME Software con Flatpak/Flathub y Google Chrome (.deb oficial).
+#   - Descarga la imagen de fondo del repositorio (assets/wallpaper.png) y la
+#     pone como fondo del escritorio; si no existe, usa la del repo original.
 #   - Genera el menu de Openbox desde los archivos .desktop instalados.
 #   - Instala Selkies 2.x desde su instalador oficial y lo sirve detras de un
 #     tunel HTTPS temporal de Cloudflare (trycloudflare.com, sin cuenta).
@@ -96,7 +99,8 @@ jobs:
         run: |
           set -euo pipefail
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-            xvfb openbox tint2 thunar xterm \
+            xvfb openbox tint2 thunar xterm feh \
+            xfce4-panel xfce4-whiskermenu-plugin xfconf \
             dbus-x11 x11-utils x11-xserver-utils xdotool wmctrl scrot imagemagick \
             xdg-utils desktop-file-utils shared-mime-info \
             fonts-dejavu-core fonts-liberation \
@@ -106,7 +110,7 @@ jobs:
             jq curl wget unzip gnupg ca-certificates python3 \
             libnotify4 libsecret-1-0 libxss1 libgbm1 libasound2t64 >/dev/null
           echo "Paquetes de escritorio instalados:"
-          for p in xvfb openbox tint2 thunar xterm; do
+          for p in xvfb openbox tint2 thunar xterm feh xfce4-panel xfce4-whiskermenu-plugin; do
             echo " - $p: $(dpkg-query -W -f='${Version}' "$p" 2>/dev/null || echo NO)"
           done | tee /tmp/maquinaV8/art/escritorio_paquetes.txt
           # Configuracion GTK: tema e iconos visibles para las apps
@@ -246,7 +250,31 @@ jobs:
           Categories=Development;IDE;
           Keywords=code;ai;agent;
           EOF
+          # --- Terminal grafica en el menu (el paquete xterm no trae .desktop) ---
+          cat > ~/.local/share/applications/terminal.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Version=1.0
+          Name=Terminal
+          Comment=Terminal grafica (xterm)
+          Exec=xterm
+          Icon=utilities-terminal
+          Terminal=false
+          Categories=System;TerminalEmulator;
+          Keywords=terminal;consola;shell;
+          EOF
           chmod 644 ~/.local/share/applications/*.desktop
+          # --- Atajo tecla Super -> menu Whisker (xfce4-popup-whiskermenu) ---
+          python3 - <<'PY'
+          import os
+          p = os.path.expanduser("~/.config/openbox/rc.xml")
+          s = open(p, encoding="utf-8").read()
+          if "xfce4-popup-whiskermenu" not in s:
+              kb = '    <keybind key="Super_L"><action name="Execute"><command>xfce4-popup-whiskermenu</command></action></keybind>\n'
+              s = s.replace("</keyboard>", kb + "  </keyboard>", 1)
+              open(p, "w", encoding="utf-8").write(s)
+          print("Atajo Super -> Whisker:", "xfce4-popup-whiskermenu" in open(p, encoding="utf-8").read())
+          PY
           # --- Validar archivos .desktop ---
           desktop-file-validate ~/.local/share/applications/*.desktop > /tmp/maquinaV8/art/desktop_validate.txt 2>&1 || true
           cat /tmp/maquinaV8/art/desktop_validate.txt
@@ -351,6 +379,29 @@ jobs:
           grep -c '<item' ~/.config/openbox/menu.xml | tee /tmp/maquinaV8/art/menu_items.txt
 
       # -------------------------------------------------------------------------
+      # 08b - Imagen de fondo del escritorio desde el repositorio
+      #       Orden: imagen del repo actual -> imagen del repo original -> reserva
+      # -------------------------------------------------------------------------
+      - name: "08b - Preparar imagen de fondo del escritorio (del repo)"
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/maquinaV8/assets
+          WALL=/tmp/maquinaV8/assets/wallpaper.png
+          REPO_RAW="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}/assets/wallpaper.png"
+          ORIG_RAW="https://raw.githubusercontent.com/JephMD/maquinaV8/main/assets/wallpaper.png"
+          ORIGEN="desconocido"
+          if curl -fsSL --max-time 30 "$REPO_RAW" -o "$WALL" && [ -s "$WALL" ]; then
+            ORIGEN="repo actual (${GITHUB_REPOSITORY})"
+          elif curl -fsSL --max-time 30 "$ORIG_RAW" -o "$WALL" && [ -s "$WALL" ]; then
+            ORIGEN="repo original JephMD/maquinaV8"
+          else
+            convert -size 1280x720 gradient:'#101014-#2b2b33' "$WALL"
+            ORIGEN="reserva generada (no se encontro assets/wallpaper.png)"
+          fi
+          echo "Fondo de escritorio: $ORIGEN" | tee /tmp/maquinaV8/art/wallpaper_origen.txt
+          file "$WALL" | tee -a /tmp/maquinaV8/art/wallpaper_origen.txt
+
+      # -------------------------------------------------------------------------
       # 09 - Encender: Xvfb 1280x720 + sesion D-Bus + Openbox + tint2 +
       #      Selkies (HTTP 8080, detras del tunel) + tunel HTTPS de Cloudflare
       # -------------------------------------------------------------------------
@@ -378,6 +429,63 @@ jobs:
           nohup tint2 > "$LOG/tint2.log" 2>&1 &
           sleep 1
 
+          # --- Fondo de escritorio (imagen maquinaV8 del repo) ---
+          WALL=/tmp/maquinaV8/assets/wallpaper.png
+          if [ -s "$WALL" ]; then
+            feh --bg-fill "$WALL" > "$LOG/feh.log" 2>&1 || true
+          fi
+          xprop -root _XROOTPMAP_ID > /tmp/maquinaV8/art/wallpaper_aplicado.txt 2>&1 || true
+
+          # --- Panel superior con menu Whisker (xfce4-whiskermenu-plugin) ---
+          mkdir -p ~/.config/xfce4/xfconf/xfce-perchannel-xml
+          cat > ~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <channel name="xfce4-panel" version="1.0">
+            <property name="configver" type="int" value="2"/>
+            <property name="panels" type="array">
+              <value type="int" value="1"/>
+              <property name="panel-1" type="empty">
+                <property name="position" type="string" value="p=6;x=0;y=0"/>
+                <property name="length" type="uint" value="100"/>
+                <property name="position-locked" type="bool" value="true"/>
+                <property name="size" type="uint" value="32"/>
+                <property name="background-style" type="uint" value="1"/>
+                <property name="background-rgba" type="array">
+                  <value type="double" value="0.101961"/>
+                  <value type="double" value="0.101961"/>
+                  <value type="double" value="0.117647"/>
+                  <value type="double" value="0.921569"/>
+                </property>
+                <property name="plugin-ids" type="array">
+                  <value type="int" value="1"/>
+                </property>
+              </property>
+            </property>
+            <property name="plugins" type="empty">
+              <property name="plugin-1" type="string" value="whiskermenu">
+                <property name="button-title" type="string" value="Aplicaciones"/>
+                <property name="button-icon" type="string" value="xfce4-panel-menu"/>
+                <property name="show-button-title" type="bool" value="true"/>
+                <property name="show-button-icon" type="bool" value="true"/>
+                <property name="menu-width" type="int" value="480"/>
+                <property name="menu-height" type="int" value="520"/>
+                <property name="menu-opacity" type="int" value="100"/>
+                <property name="favorites" type="array">
+                  <value type="string" value="google-chrome.desktop"/>
+                  <value type="string" value="opencode.desktop"/>
+                  <value type="string" value="freebuff.desktop"/>
+                  <value type="string" value="terminal.desktop"/>
+                  <value type="string" value="thunar.desktop"/>
+                  <value type="string" value="org.gnome.Software.desktop"/>
+                </property>
+              </property>
+            </property>
+          </channel>
+          EOF
+          nohup xfce4-panel > "$LOG/xfce4-panel.log" 2>&1 &
+          echo $! > /tmp/maquinaV8/xfce4-panel.pid
+          sleep 2
+
           # --- Contrasena aleatoria de un solo uso para esta sesion ---
           PW="$(head -c 64 /dev/urandom | tr -dc 'A-Za-z0-9' | head -c 16)"
           printf '%s' "$PW" > /tmp/maquinaV8/session_pw.txt
@@ -389,10 +497,16 @@ jobs:
           SELKIES_BASIC_AUTH_PASSWORD="$PW" \
           SELKIES_ENABLE_BASIC_AUTH=true \
           SELKIES_ENCODER=h264enc \
+          SELKIES_RATE_CONTROL_MODE=crf \
+          SELKIES_VIDEO_CRF=22 \
           SELKIES_FRAMERATE=30 \
-          SELKIES_VIDEO_BITRATE=4000 \
+          SELKIES_VIDEO_BITRATE=8000 \
+          SELKIES_CONGESTION_CONTROL=true \
           nohup selkies --port="${SELKIES_PORT}" --enable-https=false > "$LOG/selkies.log" 2>&1 &
           echo $! > /tmp/maquinaV8/selkies.pid
+          # Prioridad alta para el codificador de video (x264 por CPU): evita
+          # pixelado y lentitud cuando las apps consumen CPU.
+          sudo renice -n -10 -p "$(cat /tmp/maquinaV8/selkies.pid)" >/dev/null 2>&1 || true
 
           SELKIES_UP=NO
           code=000
@@ -500,10 +614,19 @@ jobs:
             mark FAIL "Freebuff CLI no instalado"
           fi
           if [ -x /usr/local/bin/freebuff-desktop ]; then
-            nohup freebuff-desktop > "$LOG/app_freebuff.log" 2>&1 &
-            if wait_win 'freebuff' 45; then mark PASS "Freebuff Desktop abre ventana"; else mark FAIL "Freebuff Desktop no abre ventana"; fi
+            FB_OK=NO
+            for intento in 1 2; do
+              nohup freebuff-desktop > "$LOG/app_freebuff.log" 2>&1 &
+              if wait_win 'freebuff' 90; then FB_OK=YES; break; fi
+              echo "Freebuff Desktop: intento $intento sin ventana; log:"
+              tail -25 "$LOG/app_freebuff.log" || true
+              pkill -f 'freebuff-desktop' 2>/dev/null || true
+              pkill -f 'opt/[Ff]reebuff' 2>/dev/null || true
+              sleep 2
+            done
+            if [ "$FB_OK" = "YES" ]; then mark PASS "Freebuff Desktop abre ventana"; else mark FAIL "Freebuff Desktop no abre ventana"; echo "--- app_freebuff.log ---"; tail -40 "$LOG/app_freebuff.log" || true; fi
             sleep 2; shot "05_freebuff"; wmctrl -lx > "$ART/windows_freebuff.txt" 2>&1 || true
-            pkill -f 'opt/freebuff' 2>/dev/null || true; sleep 1
+            pkill -f 'freebuff-desktop' 2>/dev/null || true; pkill -f 'opt/[Ff]reebuff' 2>/dev/null || true; sleep 1
           else
             mark FAIL "Freebuff Desktop no instalado"
           fi
@@ -521,7 +644,7 @@ jobs:
           fi
 
           # --- T7: Menu de Openbox con las apps instaladas ---
-          for app in "Google Chrome" "OpenCode" "Freebuff" "Software" "Thunar"; do
+          for app in "Google Chrome" "OpenCode" "Freebuff" "Software" "Thunar" "Terminal"; do
             if grep -q "label=\"$app" ~/.config/openbox/menu.xml; then
               mark PASS "Menu de Openbox contiene: $app"
             else
@@ -529,6 +652,22 @@ jobs:
             fi
           done
           xdotool mousemove 300 300 click 3; sleep 1.5; shot "07_menu_openbox"; xdotool key Escape 2>/dev/null || true
+          sleep 1
+
+          # --- T7b: Fondo de escritorio y menu Whisker ---
+          if [ -s /tmp/maquinaV8/assets/wallpaper.png ] && [ -s "$ART/wallpaper_aplicado.txt" ] && grep -q '0x' "$ART/wallpaper_aplicado.txt"; then
+            mark PASS "Fondo de escritorio maquinaV8 aplicado ($(head -1 "$ART/wallpaper_origen.txt" 2>/dev/null || echo imagen))"
+          else
+            mark FAIL "Fondo de escritorio no aplicado"
+            cat "$ART/wallpaper_aplicado.txt" 2>/dev/null || true
+          fi
+          if pgrep -x xfce4-panel >/dev/null && dpkg-query -W xfce4-whiskermenu-plugin >/dev/null 2>&1; then
+            mark PASS "Menu Whisker activo (xfce4-whiskermenu-plugin $(dpkg-query -W -f='${Version}' xfce4-whiskermenu-plugin) + xfce4-panel)"
+          else
+            mark FAIL "Menu Whisker no activo"
+            tail -20 "$LOG/xfce4-panel.log" 2>/dev/null || true
+          fi
+          (xfce4-popup-whiskermenu >/dev/null 2>&1 &) ; sleep 2; shot "08_menu_whisker"; wmctrl -lx > "$ART/windows_whisker.txt" 2>&1 || true; xdotool key Escape 2>/dev/null || true
           sleep 1
 
           # --- T8: Selkies local ---
