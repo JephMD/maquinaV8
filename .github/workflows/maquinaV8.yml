@@ -165,14 +165,24 @@ jobs:
           BIN_REAL="$(dpkg -L "$FB_PKG" 2>/dev/null | grep -E '/bin/' | head -1)"
           echo "Binario Freebuff: ${BIN_REAL:-no detectado}"
           dpkg -L "$FB_PKG" 2>/dev/null | grep -E '\.png$' | head -1 > /tmp/maquinaV8/fb_icon.txt || true
-          # Lanzador con --no-sandbox (el runner no permite el sandbox de Chromium)
+          # Lanzador: si el binario es Electron (contiene "Electron") se anaden
+          # --no-sandbox --disable-gpu --disable-dev-shm-usage; si no (p. ej. binario
+          # Bun/nativo), se ejecuta tal cual, porque rechaza esas opciones.
           sudo tee /usr/local/bin/freebuff-desktop > /dev/null <<EOF
           #!/bin/sh
-          if [ -x "$BIN_REAL" ]; then exec "$BIN_REAL" --no-sandbox --disable-gpu --disable-dev-shm-usage "\$@"; fi
-          for c in freebuff-desktop freebuff Freebuff; do
-          if command -v "\$c" >/dev/null 2>&1; then exec "\$c" --no-sandbox --disable-gpu --disable-dev-shm-usage "\$@"; fi
-          done
-          exit 127
+          APP=""
+          if [ -x "$BIN_REAL" ]; then
+            APP="$BIN_REAL"
+          else
+            for c in freebuff-desktop freebuff Freebuff; do
+              if command -v "\$c" >/dev/null 2>&1; then APP="\$(command -v "\$c")"; break; fi
+            done
+          fi
+          [ -z "\$APP" ] && exit 127
+          if grep -qa -E 'Electron|ELECTRON_RUN_AS_NODE' "\$APP" 2>/dev/null; then
+            exec "\$APP" --no-sandbox --disable-gpu --disable-dev-shm-usage "\$@"
+          fi
+          exec "\$APP" "\$@"
           EOF
           sudo chmod +x /usr/local/bin/freebuff-desktop
           head -3 /usr/local/bin/freebuff-desktop
@@ -490,6 +500,8 @@ jobs:
           PW="$(head -c 64 /dev/urandom | tr -dc 'A-Za-z0-9' | head -c 16)"
           printf '%s' "$PW" > /tmp/maquinaV8/session_pw.txt
           chmod 600 /tmp/maquinaV8/session_pw.txt
+          # Oculta la contrasena en los logs (solo se muestra en el resumen del run)
+          echo "::add-mask::$PW"
 
           # --- Selkies: sirve el display :99 por WebSocket, sin TLS propio
           #     (el TLS lo pone el tuno HTTPS de Cloudflare) ---
